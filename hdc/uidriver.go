@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/airhandsome/hdckit-go/uitestkit_sdk"
 )
 
 const (
@@ -130,7 +132,7 @@ func (d *UiDriver) Start(ctx context.Context) error {
 		if needReinstall {
 			_ = d.shell(ctx, "rm /data/local/tmp/agent.so")
 			if d.sdkPath == "" {
-				d.sdkPath = defaultSdkPath()
+				d.sdkPath = embeddedSdkPath()
 			}
 			// 发送带重试
 			var sendErr error
@@ -292,7 +294,7 @@ func (d *UiDriver) ensureSdk(ctx context.Context) error {
 		d.sdkVersion = "1.1.0"
 	}
 	if d.sdkPath == "" {
-		d.sdkPath = defaultSdkPath()
+		d.sdkPath = embeddedSdkPath()
 	}
 	// check version on device
 	raw, _ := d.catAgent(ctx)
@@ -317,18 +319,13 @@ func (d *UiDriver) catAgent(ctx context.Context) (string, error) {
 	return string(b), nil
 }
 
-func defaultSdkPath() string {
-	wd, _ := os.Getwd()
-	candidates := []string{
-		filepath.Join(wd, "uitestkit_sdk", "uitest_agent_v1.1.0.so"),
-		filepath.Join(wd, "..", "uitestkit_sdk", "uitest_agent_v1.1.0.so"),
+// embeddedSdkPath extracts the embedded .so to a temporary file and returns its path.
+func embeddedSdkPath() string {
+	p := filepath.Join(os.TempDir(), "uitest_agent_v1.1.0.so")
+	if err := os.WriteFile(p, uitestkit_sdk.AgentSO, 0o644); err != nil {
+		return ""
 	}
-	for _, p := range candidates {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
-	}
-	return "uitestkit_sdk/uitest_agent_v1.1.0.so"
+	return p
 }
 
 // minimal version compare: returns -1/0/1
